@@ -20,7 +20,6 @@ from pyVPRM.vprm_models.pyvprnn_v1 import (
     apply_met_scaling,
 )
 
-
 # =============================================================================
 # pyvprnn_v2 -- flux-partitioning model (one configuration; pyvprnn_v2_pub is an alias)
 #
@@ -1525,9 +1524,14 @@ class pyvprnn_v2(pyvprnn_v1):
               target="NEE_VUT_REF",
               target_unc=None,
               cv_fold=0,
-              random_state=41):
+              random_state=41,
+              deterministic=False):
         """target_unc=None and train_params["loss"]=None (or missing) take the
         model's configuration (TARGET_UNC / LOSS, see describe())."""
+        if random_state is not None:
+            tf.keras.utils.set_random_seed(int(random_state))
+            if deterministic:
+                tf.config.experimental.enable_op_determinism()
         target_unc = self.target_unc if target_unc is None else target_unc
         loss_name = train_params.get("loss") or self.loss_name
         if self.generator_kwargs.get("zero_precip"):
