@@ -1,3 +1,5 @@
+"""Preprocess satellite, land-cover, and static ancillary inputs for VPRM."""
+
 import warnings
 
 warnings.filterwarnings("ignore")
@@ -15,6 +17,7 @@ from pyVPRM.lib.functions import (
     to_esmf_grid,
     replace_inf_runs_ignore_nans
 )
+from pyVPRM.lib.regridding import conservative_regrid
 from scipy.ndimage import uniform_filter
 from pyproj import Transformer
 import copy
@@ -39,8 +42,20 @@ regridder_options["conservative"] = "conserve"
 
 
 class vprm_preprocessor:
-    """
-    Main class for the  Vegetation Photosynthesis and Respiration Model
+    """Prepare satellite and static spatial inputs for VPRM calculations.
+
+    Parameters
+    ----------
+    vprm_config_path : str or pathlib.Path
+        VPRM vegetation-class configuration file.
+    land_cover_map : satellite_data_manager, optional
+        Pre-calculated VPRM land-cover fractions.
+    verbose : bool, default=False
+        Enable verbose processing output.
+    n_cpus : int, default=1
+        Number of CPUs available to regridding operations.
+    flux_tower_instances : list, optional
+        Flux-tower data objects used for fitting workflows.
     """
 
     def __init__(
@@ -79,6 +94,7 @@ class vprm_preprocessor:
         self.empty_xr_lat_lon_grid = None
 
         self.land_cover_type = land_cover_map
+        self.impervious_surface_area = None
         # land_cover_type: tmin, topt, tmax
 
         with open(vprm_config_path, "r") as stream:
@@ -170,7 +186,7 @@ class vprm_preprocessor:
                 ds_out_esmf = to_esmf_grid(out_grid)
                 src_grid_esmf.to_netcdf(src_temp_path)
                 ds_out_esmf.to_netcdf(dest_temp_path)
-                exec_str = "ESMF_RegridWeightGen --source {} --destination {} --weight {} -m {} -r --netcdf4 --src_regional --dest_regional ".format(
+                exec_str = "ESMF_RegridWeightGen --source {} --destination {} --weight {} -m {} -r --netcdf4 ".format(
                     src_temp_path,
                     dest_temp_path,
                     regridder_save_path,
@@ -559,8 +575,7 @@ class vprm_preprocessor:
                         self.sat_imgs.sat_img["timestamps"].values
                         - np.datetime64(self.timestamp_start)
                     )
-                    / 1e9
-                    / (24 * 60 * 60),
+                    / np.timedelta64(1, "D"),
                     dtype=float,
                 )
             )
@@ -580,6 +595,56 @@ class vprm_preprocessor:
             for sat_ind in self.satellite_indices:
                 da = self.sat_imgs.sat_img[sat_ind]
                 self.sat_imgs.sat_img[sat_ind] = da.where(np.isfinite(da))
+        return
+
+    def forward_fill_satellite_indices(self, keys=("evi", "lswi"), max_age_days=None):
+        """Forward-fill missing satellite-index values along composite time.
+
+        Parameters
+        ----------
+        keys : sequence of str, default=("evi", "lswi")
+            Satellite-index variables to fill. Each must use the current
+            ``time_key`` dimension.
+        max_age_days : float, optional
+            Maximum permitted age in days of a carried-forward observation.
+            Values with no earlier valid observation, or whose earlier value
+            exceeds this age, remain missing. ``None`` permits an unlimited
+            forward fill.
+
+        Returns
+        -------
+        None
+            Selected index variables are updated in :attr:`sat_imgs`.
+
+        Raises
+        ------
+        ValueError
+            If ``max_age_days`` is negative or a requested index is absent.
+
+        Notes
+        -----
+        ``sort_and_merge_by_timestamp`` represents composite time as elapsed
+        days from the first image. Call this method after merging satellite
+        images and before calculating index-derived VPRM statistics.
+        """
+        if max_age_days is not None and max_age_days < 0:
+            raise ValueError("max_age_days must be non-negative or None.")
+
+        satellite_dataset = self.sat_imgs.sat_img
+        time_values = satellite_dataset[self.time_key]
+        for key in keys:
+            if key not in satellite_dataset:
+                raise ValueError("Satellite index is unavailable: {}.".format(key))
+            index_values = satellite_dataset[key]
+            filled_values = index_values.ffill(dim=self.time_key)
+            if max_age_days is not None:
+                last_valid_time = xr.where(
+                    index_values.notnull(), time_values, np.nan
+                ).ffill(dim=self.time_key)
+                filled_values = filled_values.where(
+                    (time_values - last_valid_time) <= max_age_days
+                )
+            satellite_dataset[key] = filled_values
         return
 
     def clip_to_box(self, sat_to_crop):
@@ -673,8 +738,7 @@ class vprm_preprocessor:
                 logger.debug(f"wrote dest regridder: {dest_temp_path}")
                 exec_str = (
                     "ESMF_RegridWeightGen --source {} --destination {} "
-                    "--weight {} -m conserve -r --netcdf4 --src_regional"
-                    " --dest_regional --ignore_unmapped"
+                    "--weight {} -m conserve -r --netcdf4 --ignore_unmapped"
                 ).format(src_temp_path, dest_temp_path, regridder_save_path)
                 if mpi is True:
                     exec_str = "mpirun -np {} ".format(n_cpus) + exec_str
@@ -1292,15 +1356,21 @@ class vprm_preprocessor:
         return dj
 
     def add_vprm_insts(self, vprm_insts, allow_reproject=True):
-        """
-        Merge one or more other vprm_preprocessor instances' satellite/land-cover
-        tiles into this one (e.g. combining adjacent spatial tiles into a
-        single larger domain).
-    
-        Parameters:
-                vprm_insts (list): other vprm_preprocessor instances to merge in
-                allow_reproject (bool): reproject incoming tiles onto this
-                                        instance's grid/CRS if they don't already match
+        """Merge compatible VPRM preprocessors, including static ISA fields.
+
+        Parameters
+        ----------
+        vprm_insts : list[vprm_preprocessor]
+            Preprocessors whose spatial products will be tiled onto this
+            instance.
+        allow_reproject : bool, default=True
+            Reproject satellite data before merging when necessary.
+
+        Returns
+        -------
+        None
+            Satellite, land-cover, and impervious-surface products are merged
+            in place when present.
         """
         if isinstance(self.sat_imgs, satellite_data_manager):
             self.sat_imgs.add_tile(
@@ -1314,4 +1384,13 @@ class vprm_preprocessor:
         if self.land_cover_type is not None:
             self.land_cover_type.add_tile(
                 [v.land_cover_type for v in vprm_insts], reproject=False
+            )
+        if self.impervious_surface_area is not None:
+            self.impervious_surface_area.add_tile(
+                [
+                    v.impervious_surface_area
+                    for v in vprm_insts
+                    if v.impervious_surface_area is not None
+                ],
+                reproject=False,
             )

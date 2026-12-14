@@ -10,20 +10,22 @@
 <img width="100%" alt="github_logo 001" src="https://github.com/user-attachments/assets/1628353c-802d-4644-8dbc-0a327a72ab24" />
 </figure> 
 
-**pyVPRM** and its extension **pyVPRNN** are python implementations of data-driven models for analyzing and estimating carbon flux exchange between the atmosphere and the terrestrial biosphere — from single flux-tower footprints up to global scale — using multi-spectral satellite observations.
-
-📄 **Paper:** Glauch et al. (2025), *pyVPRM: a next-generation vegetation photosynthesis and respiration model for the post-MODIS era*, [Geoscientific Model Development, 18(14), 4713–4742](https://gmd.copernicus.org/articles/18/4713/2025/). A pyVPRNN paper is in preparation.
+**pyVPRM** and its extension **pyVPRNN** are python implementations of data-driven models for partitioning, interpreting and upscaling of carbon flux exchange between the atmosphere and the terrestrial biosphere — from single flux-tower footprints up to global scale — using multi-spectral satellite observations.
 
 🚀 **New here?** Start with the [example repository](https://github.com/tglauch/pyVPRM_examples.git) — it's the fastest way to see the pipeline end to end.
 
+⭐ If pyVPRM is useful for your work, consider starring the repo — it helps visibility and continued support for the project.
+
+📧 Questions? Open an issue, or reach out directly: **theo.glauch@dlr.de**
+
 ### Citation
 
-If you use this package in your research, please cite:
+If you use this package in your research, please cite pyVPRM/pyVPRNN accordingly:
 
 > Glauch, T., Marshall, J., Gerbig, C., Botía, S., Gałkowski, M., Vardag, S. N., & Butz, A. (2025). pyVPRM: A next-generation vegetation photosynthesis and respiration model for the post-MODIS era. *Geoscientific Model Development*, 18(14), 4713–4742. https://doi.org/10.5194/gmd-18-4713-2025
 
 <details>
-<summary>BibTeX</summary>
+<summary>BibTeX (pyVPRM)</summary>
 
 ```bibtex
 @Article{gmd-18-4713-2025,
@@ -40,9 +42,25 @@ If you use this package in your research, please cite:
 ```
 </details>
 
-### Questions? Open an issue, or reach out directly: **theo.glauch@dlr.de**
 
-⭐ If pyVPRM is useful for your work, consider starring the repo — it helps visibility and continued support for the project.
+> Glauch, T., Kroker, M. J., Vardag, S. N., Botía, S., Butz, A., and Marshall, J.: A process-informed deep learning biosphere model for ecosystem carbon flux partitioning and beyond, EGUsphere [preprint], https://doi.org/10.5194/egusphere-2026-4847, 2026. 
+
+<details>
+<summary>BibTeX (pyVPRNN)</summary>
+
+```bibtex
+@Article{egusphere-2026-4847,
+AUTHOR = {Glauch, T. and Kroker, M. J. and Vardag, S. N. and Bot\'{\i}a, S. and Butz, A. and Marshall, J.},
+TITLE = {A process-informed deep learning biosphere model for ecosystem carbon flux partitioning and beyond},
+JOURNAL = {EGUsphere},
+VOLUME = {2026},
+YEAR = {2026},
+PAGES = {1--51},
+URL = {https://egusphere.copernicus.org/preprints/2026/egusphere-2026-4847/},
+DOI = {10.5194/egusphere-2026-4847}
+}
+```
+</details>
 
 # About
 
@@ -70,8 +88,7 @@ pyVPRM implements the **Vegetation Photosynthesis and Respiration Model (VPRM)**
 
 Animated example of pyVPRNN's flux partitioning: modeled GPP, ecosystem respiration, and net ecosystem exchange (NEE) evolve alongside the flux footprint and observed NEE, showing how the model tracks measured fluxes over time.
 
-<video src="https://github.com/user-attachments/assets/93d177b4-fd0e-40dd-83d4-097709618e1c" 
-       controls width="500"></video>
+<video src="https://github.com/user-attachments/assets/8223fee7-0078-40ea-8ab5-7cf6e4ede59b" controls width="500"></video>
 </details>
 
 <details>
@@ -79,8 +96,7 @@ Animated example of pyVPRNN's flux partitioning: modeled GPP, ecosystem respirat
   
 Animated example of pyVPRM's flux prediction: shown is the hourly net ecosystem exchange (NEE) in the Amazon basin for January 2020. Green indicates a net carbon sink and purple a net carbon release.
 
-<video src="https://github.com/user-attachments/assets/eaa42d58-01ef-4f49-bb5d-9463b310ab02" 
-       controls width="500"></video>
+<video src="https://github.com/user-attachments/assets/eaa42d58-01ef-4f49-bb5d-9463b310ab02" controls width="500"></video>
 
 </details>
 
