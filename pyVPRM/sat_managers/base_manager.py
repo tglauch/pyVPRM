@@ -144,18 +144,19 @@ class satellite_data_manager:
         self, lon, lat, as_array=True, key=None, isel={}, interp_method="nearest"
     ):
         """
-        Get the value at a specific latitude (lat) and longitude (lon)
+        Sample satellite data at one point or paired longitude and latitude values.
 
             Parameters:
-                    lon(float or list of floats) : longitude
-                    lat(float or list of floats) : latitude
+                    lon (float or 1D array-like): longitude
+                    lat (float or 1D array-like): latitude
                     as_array (bool): If true, return numpy array
                     key (str): Only get values for a specific key. All keys if None
-                    interp_method (str): which method to use for interpolating. 'linear' by default.
-                                         For nearest neighbour set to 'nearest'.
+                    isel (dict): positional indexers applied before sampling
+                    interp_method (str): interpolation method, 'nearest' by default
 
             Returns:
-                    None
+                    A NumPy array, or the sampled xarray object if as_array is False.
+                    Paired coordinates share the dimension 'z'.
         """
 
         if self.t is None:
@@ -163,31 +164,16 @@ class satellite_data_manager:
                 "+proj=longlat +datum=WGS84", self.sat_img.rio.crs
             )
         x_a, y_a = self.t.transform(lon, lat)
-        # ret = self.sat_img.sel(x=x_a, y=y_a, method="nearest")
-        if key is not None:
-            if isinstance(x_a, list):
-                ret = (
-                    self.sat_img[key]
-                    .isel(isel)
-                    .interp(x=("z", x_a), y=("z", y_a), method=interp_method)
-                )
-            else:
-                ret = (
-                    self.sat_img[key]
-                    .isel(isel)
-                    .interp(x=x_a, y=y_a, method=interp_method)
-                )
-        else:
-            if isinstance(x_a, list) | isinstance(x_a, np.ndarray):
-                ret = self.sat_img.isel(isel).interp(
-                    x=("z", x_a), y=("z", y_a), method=interp_method
-                )
-            else:
-                ret = self.sat_img.isel(isel).interp(x=x_a, y=y_a, method=interp_method)
+        data = self.sat_img if key is None else self.sat_img[key]
+        if np.ndim(x_a) == 1:
+            # A shared dimension samples pairs instead of a Cartesian product.
+            x_a, y_a = ("z", x_a), ("z", y_a)
+        ret = data.isel(isel).interp(x=x_a, y=y_a, method=interp_method)
         if as_array:
-            return ret.to_array().values
-        else:
-            return ret
+            if isinstance(ret, xr.Dataset):
+                ret = ret.to_array()
+            return ret.values
+        return ret
 
     def drop_bands(self, band_names=None):
         if band_names is not None:
